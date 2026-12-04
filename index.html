@@ -12,7 +12,7 @@
 (()=>{'use strict';
 const W=800,H=450,$=id=>document.getElementById(id),canvas=$('draw'),ctx=canvas.getContext('2d'),onion=$('onion'),oc=onion.getContext('2d');
 const blank=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c.toDataURL('image/png')};
-let frames=[blank()],index=0,tool='pen',drawing=false,start=null,base=null,undo=[],playing=false,timer=null,dirty=false,saveTimer,refreshToken=0,playToken=0;
+let frames=[blank()],index=0,tool='pen',drawing=false,activePointer=null,start=null,base=null,undo=[],playing=false,timer=null,dirty=false,saveTimer,refreshToken=0,playToken=0;
 const stateKey='fw-animation-project-v1',getfps=()=>Math.max(1,Math.min(24,Number($('fps').value)||8));
 function message(s){$('status').textContent=s}
 function decode(url,callback){const im=new Image();im.onload=()=>callback(im);im.src=url}
@@ -26,9 +26,9 @@ function snapshot(){undo.push(canvas.toDataURL());if(undo.length>20)undo.shift()
 function pointer(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 function style(){ctx.lineWidth=Number($('size').value);ctx.strokeStyle=$('color').value;ctx.fillStyle=$('color').value;ctx.lineJoin='round';ctx.lineCap='round';ctx.globalCompositeOperation=tool==='eraser'?'destination-out':'source-over'}
 function drawShape(a,b){ctx.beginPath();if(tool==='line'){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y)}else if(tool==='rect'){ctx.rect(a.x,a.y,b.x-a.x,b.y-a.y)}else if(tool==='ellipse'){ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.max(.01,Math.abs(b.x-a.x)/2),Math.max(.01,Math.abs(b.y-a.y)/2),0,0,Math.PI*2)}ctx.stroke()}
-canvas.addEventListener('pointerdown',e=>{if(playing)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);drawing=true;start=pointer(e);snapshot();style();if(tool==='pen'||tool==='eraser'){ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(start.x+.01,start.y+.01);ctx.stroke()}else base=ctx.getImageData(0,0,W,H);dirty=true});
-canvas.addEventListener('pointermove',e=>{if(!drawing)return;const p=pointer(e);if(tool==='pen'||tool==='eraser'){style();ctx.lineTo(p.x,p.y);ctx.stroke()}else{ctx.putImageData(base,0,0);style();drawShape(start,p)}});
-function finish(e){if(!drawing)return;drawing=false;ctx.globalCompositeOperation='source-over';commit()}canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
+canvas.addEventListener('pointerdown',e=>{if(playing||drawing)return;e.preventDefault();canvas.setPointerCapture(e.pointerId);activePointer=e.pointerId;drawing=true;start=pointer(e);snapshot();style();if(tool==='pen'||tool==='eraser'){ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(start.x+.01,start.y+.01);ctx.stroke()}else base=ctx.getImageData(0,0,W,H);dirty=true});
+canvas.addEventListener('pointermove',e=>{if(!drawing||e.pointerId!==activePointer)return;const p=pointer(e);if(tool==='pen'||tool==='eraser'){style();ctx.lineTo(p.x,p.y);ctx.stroke()}else{ctx.putImageData(base,0,0);style();drawShape(start,p)}});
+function finish(e){if(!drawing||e.pointerId!==activePointer)return;drawing=false;activePointer=null;ctx.globalCompositeOperation='source-over';commit()}canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b))});
 $('size').oninput=()=>$('sizeOut').textContent=$('size').value;
 $('skin').onchange=refresh;$('fps').onchange=queueSave;
