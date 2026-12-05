@@ -46,7 +46,42 @@ $('png').onclick=()=>canvas.toBlob(b=>{if(b)download(b,'formwheel-frame.png')},'
 $('save').onclick=()=>download(new Blob([JSON.stringify({version:1,width:W,height:H,fps:getfps(),frames})],{type:'application/json'}),'formwheel-animation.json');
 $('load').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;try{if(f.size>25e6)throw Error('파일이 너무 큽니다');const d=JSON.parse(await f.text());if(d.version!==1||d.width!==W||d.height!==H||!Array.isArray(d.frames)||!d.frames.length||d.frames.length>400||d.frames.some(x=>typeof x!=='string'||!x.startsWith('data:image/png;base64,')))throw Error('지원하지 않는 프로젝트 형식입니다');stop();frames=d.frames;index=0;$('fps').value=d.fps||8;undo=[];refresh();queueSave();message('✓ 프로젝트 불러옴')}catch(err){message('⚠ '+err.message)}e.target.value=''};
 $('gif').onclick=async()=>{message('GIF를 준비하고 있어요…');try{const mod=await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm');const gif=mod.GIFEncoder(),quantize=mod.quantize,applyPalette=mod.applyPalette;for(const frame of frames){const im=await new Promise((resolve,reject)=>{const x=new Image();x.onload=()=>resolve(x);x.onerror=reject;x.src=frame});const tmp=document.createElement('canvas');tmp.width=400;tmp.height=225;const tc=tmp.getContext('2d');tc.fillStyle='#fff';tc.fillRect(0,0,400,225);tc.drawImage(im,0,0,400,225);const rgba=tc.getImageData(0,0,400,225).data,palette=quantize(rgba,256);gif.writeFrame(applyPalette(rgba,palette),400,225,{palette,delay:Math.round(1000/getfps())})}gif.finish();download(new Blob([gif.bytes()],{type:'image/gif'}),'formwheel-animation.gif');message('✓ GIF 저장 완료')}catch(e){message('GIF 생성 실패 · 네트워크 연결을 확인하세요');}};
-$('webm').onclick=async()=>{if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){message('이 브라우저는 영상 녹화를 지원하지 않아요');return}if(playing)stop();const c=document.createElement('canvas');c.width=W;c.height=H;const cc=c.getContext('2d'),stream=c.captureStream(0),track=stream.getVideoTracks()[0],types=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];const mime=types.find(t=>MediaRecorder.isTypeSupported(t));if(!mime){message('WebM 녹화를 지원하지 않는 브라우저입니다');return}const rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{download(new Blob(chunks,{type:mime}),'formwheel-animation.webm');stream.getTracks().forEach(t=>t.stop());message('✓ 영상 저장 완료')};rec.start();message('영상 녹화 중…');const delay=1000/getfps();for(const frame of frames){const im=await new Promise(resolve=>{const x=new Image();x.onload=()=>resolve(x);x.src=frame});cc.fillStyle='#fff';cc.fillRect(0,0,W,H);cc.drawImage(im,0,0);track.requestFrame?.();await new Promise(resolve=>setTimeout(resolve,delay))}await new Promise(resolve=>setTimeout(resolve,250));rec.stop()};
+$('webm').onclick=async()=>{
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){message('이 브라우저는 영상 녹화를 지원하지 않아요');return}
+  const button=$('webm');if(button.disabled)return;
+  const types=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  const mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mime){message('WebM 녹화를 지원하지 않는 브라우저입니다');return}
+  button.disabled=true;
+  let stream,rec,failed=false;
+  try{
+    if(playing)stop();
+    const c=document.createElement('canvas');c.width=W;c.height=H;
+    const cc=c.getContext('2d');stream=c.captureStream(0);
+    const track=stream.getVideoTracks()[0],chunks=[];
+    rec=new MediaRecorder(stream,{mimeType:mime});
+    const stopped=new Promise(resolve=>{rec.onstop=resolve;rec.onerror=()=>{failed=true;resolve()}});
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    rec.start();message('영상 녹화 중…');
+    const delay=1000/getfps();
+    for(const frame of frames.slice()){
+      const im=await new Promise((resolve,reject)=>{const x=new Image();x.onload=()=>resolve(x);x.onerror=()=>reject(new Error('이미지 로딩 실패'));x.src=frame});
+      if(failed)throw new Error('녹화 실패');
+      cc.fillStyle='#fff';cc.fillRect(0,0,W,H);cc.drawImage(im,0,0);track.requestFrame?.();
+      await new Promise(resolve=>setTimeout(resolve,delay));
+    }
+    await new Promise(resolve=>setTimeout(resolve,250));
+    if(failed)throw new Error('녹화 실패');
+    rec.stop();await stopped;
+    if(failed||!chunks.length)throw new Error('녹화 실패');
+    download(new Blob(chunks,{type:mime}),'formwheel-animation.webm');message('✓ 영상 저장 완료');
+  }catch(e){failed=true;message('영상 저장 실패: '+(e.message||'녹화 오류'))}
+  finally{
+    try{if(rec&&rec.state!=='inactive')rec.stop()}catch(e){}
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    button.disabled=false;
+  }
+};
 document.addEventListener('keydown',e=>{if(e.isComposing||e.repeat||e.target?.closest('input,select,textarea,button,[contenteditable]'))return;if(e.ctrlKey&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click()}else if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='ArrowRight')$('next').click()});
 try{const saved=JSON.parse(localStorage.getItem(stateKey));if(saved?.version===1&&Array.isArray(saved.frames)&&saved.frames.length&&saved.frames.length<=400&&saved.frames.every(x=>typeof x==='string'&&x.startsWith('data:image/png;base64,'))){frames=saved.frames;$('fps').value=saved.fps||8;message('✓ 이전 작업 복원')}}catch{}refresh();
 })();
