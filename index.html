@@ -72,7 +72,11 @@ $('webm').onclick=async()=>{
     }
     await new Promise(resolve=>setTimeout(resolve,250));
     if(failed)throw new Error('녹화 실패');
-    rec.stop();await stopped;
+    let stopTimeout;
+    try{
+      rec.stop();
+      await Promise.race([stopped,new Promise((_,reject)=>{stopTimeout=setTimeout(()=>reject(new Error('녹화 종료 시간 초과')),10000)})]);
+    }finally{clearTimeout(stopTimeout)}
     if(failed||!chunks.length)throw new Error('녹화 실패');
     download(new Blob(chunks,{type:mime}),'formwheel-animation.webm');message('✓ 영상 저장 완료');
   }catch(e){failed=true;message('영상 저장 실패: '+(e.message||'녹화 오류'))}
