@@ -12,7 +12,7 @@
 (()=>{'use strict';
 const W=800,H=450,$=id=>document.getElementById(id),canvas=$('draw'),ctx=canvas.getContext('2d'),onion=$('onion'),oc=onion.getContext('2d');
 const blank=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c.toDataURL('image/png')};
-let frames=[blank()],index=0,tool='pen',drawing=false,activePointer=null,start=null,base=null,undo=[],playing=false,timer=null,dirty=false,saveTimer,refreshToken=0,playToken=0;
+let frames=[blank()],index=0,tool='pen',drawing=false,activePointer=null,start=null,base=null,undo=[],playing=false,timer=null,playTick=null,dirty=false,saveTimer,refreshToken=0,playToken=0;
 const stateKey='fw-animation-project-v1',getfps=()=>Math.max(1,Math.min(24,Number($('fps').value)||8));
 function message(s){$('status').textContent=s}
 function decode(url,callback){const im=new Image();im.onload=()=>callback(im);im.src=url}
@@ -31,15 +31,15 @@ canvas.addEventListener('pointermove',e=>{if(!drawing||e.pointerId!==activePoint
 function finish(e){if(!drawing||e.pointerId!==activePointer)return;drawing=false;activePointer=null;ctx.globalCompositeOperation='source-over';commit()}canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('lostpointercapture',finish);
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b))});
 $('size').oninput=()=>$('sizeOut').textContent=$('size').value;
-$('skin').onchange=refresh;$('fps').onchange=queueSave;
+$('skin').onchange=refresh;$('fps').onchange=()=>{queueSave();if(playing&&playTick){clearInterval(timer);timer=setInterval(playTick,1000/getfps())}};
 $('undo').onclick=()=>{if(playing||!undo.length)return;const old=undo.pop();decode(old,im=>{ctx.clearRect(0,0,W,H);ctx.drawImage(im,0,0);commit()})};
 $('clear').onclick=()=>{if(playing||drawing)return;snapshot();ctx.clearRect(0,0,W,H);commit()};
 $('add').onclick=()=>{if(playing||drawing||frames.length>=400)return;frames.splice(index+1,0,blank());select(index+1);queueSave()};
 $('duplicate').onclick=()=>{if(playing||drawing||frames.length>=400)return;frames.splice(index+1,0,frames[index]);select(index+1);queueSave()};
 $('remove').onclick=()=>{if(playing||drawing)return;if(frames.length===1){$('clear').click();return}frames.splice(index,1);index=Math.min(index,frames.length-1);undo=[];refresh();queueSave()};
 $('prev').onclick=()=>select(index-1);$('next').onclick=()=>select(index+1);
-function stop(){playToken++;playing=false;clearInterval(timer);timer=null;$('play').textContent='▶ 재생';refresh()}
-function play(){if(drawing)return;if(playing){stop();return}playing=true;$('play').textContent='⏸ 일시정지';let step=index;const tick=()=>{const token=++playToken;ctx.clearRect(0,0,W,H);oc.clearRect(0,0,W,H);decode(frames[step],im=>{if(playing&&token===playToken)ctx.drawImage(im,0,0)});index=step;$('counter').textContent=(step+1)+' / '+frames.length;step=(step+1)%frames.length};tick();timer=setInterval(tick,1000/getfps())}
+function stop(){playToken++;playing=false;clearInterval(timer);timer=null;playTick=null;$('play').textContent='▶ 재생';refresh()}
+function play(){if(drawing)return;if(playing){stop();return}playing=true;$('play').textContent='⏸ 일시정지';let step=index;const tick=()=>{const token=++playToken;ctx.clearRect(0,0,W,H);oc.clearRect(0,0,W,H);decode(frames[step],im=>{if(playing&&token===playToken)ctx.drawImage(im,0,0)});index=step;$('counter').textContent=(step+1)+' / '+frames.length;step=(step+1)%frames.length};playTick=tick;tick();timer=setInterval(playTick,1000/getfps())}
 $('play').onclick=play;$('stop').onclick=stop;
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}
 $('png').onclick=()=>canvas.toBlob(b=>{if(b)download(b,'formwheel-frame.png')},'image/png');
