@@ -33,10 +33,10 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.datase
 $('size').oninput=()=>$('sizeOut').textContent=$('size').value;
 $('skin').onchange=refresh;$('fps').onchange=queueSave;
 $('undo').onclick=()=>{if(playing||!undo.length)return;const old=undo.pop();decode(old,im=>{ctx.clearRect(0,0,W,H);ctx.drawImage(im,0,0);commit()})};
-$('clear').onclick=()=>{if(playing)return;snapshot();ctx.clearRect(0,0,W,H);commit()};
+$('clear').onclick=()=>{if(playing||drawing)return;snapshot();ctx.clearRect(0,0,W,H);commit()};
 $('add').onclick=()=>{if(playing||drawing||frames.length>=400)return;frames.splice(index+1,0,blank());select(index+1);queueSave()};
 $('duplicate').onclick=()=>{if(playing||drawing||frames.length>=400)return;frames.splice(index+1,0,frames[index]);select(index+1);queueSave()};
-$('remove').onclick=()=>{if(playing)return;if(frames.length===1){$('clear').click();return}frames.splice(index,1);index=Math.min(index,frames.length-1);undo=[];refresh();queueSave()};
+$('remove').onclick=()=>{if(playing||drawing)return;if(frames.length===1){$('clear').click();return}frames.splice(index,1);index=Math.min(index,frames.length-1);undo=[];refresh();queueSave()};
 $('prev').onclick=()=>select(index-1);$('next').onclick=()=>select(index+1);
 function stop(){playToken++;playing=false;clearInterval(timer);timer=null;$('play').textContent='▶ 재생';refresh()}
 function play(){if(drawing)return;if(playing){stop();return}playing=true;$('play').textContent='⏸ 일시정지';let step=index;const tick=()=>{const token=++playToken;ctx.clearRect(0,0,W,H);oc.clearRect(0,0,W,H);decode(frames[step],im=>{if(playing&&token===playToken)ctx.drawImage(im,0,0)});index=step;$('counter').textContent=(step+1)+' / '+frames.length;step=(step+1)%frames.length};tick();timer=setInterval(tick,1000/getfps())}
