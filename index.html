@@ -34,7 +34,24 @@ function finish(e){if(!drawing||e.pointerId!==activePointer)return;drawing=false
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b))});
 $('size').oninput=()=>$('sizeOut').textContent=$('size').value;
 $('skin').onchange=refreshOnion;$('fps').onchange=()=>{queueSave();if(playing&&playTick){clearInterval(timer);timer=setInterval(playTick,1000/getfps())}};
-$('undo').onclick=()=>{if(playing||!undo.length)return;const old=undo.pop();decode(old,im=>{ctx.clearRect(0,0,W,H);ctx.drawImage(im,0,0);commit()})};
+let undoPending=false;
+$('undo').onclick=()=>{
+  if(playing||drawing||undoPending||!undo.length)return;
+  const history=undo,old=history[history.length-1],frame=index,revision=editRevision,token=refreshToken;
+  undoPending=true;
+  const im=new Image();
+  const fail=()=>{undoPending=false;message('⚠ 실행 취소 이미지를 불러올 수 없습니다')};
+  im.onerror=fail;
+  im.onload=()=>{
+    try{
+      if(playing||drawing||index!==frame||undo!==history||editRevision!==revision||refreshToken!==token||history[history.length-1]!==old)return;
+      refreshToken++;
+      ctx.clearRect(0,0,W,H);ctx.drawImage(im,0,0);
+      history.pop();commit();
+    }finally{undoPending=false}
+  };
+  try{im.src=old}catch{fail()}
+};
 $('clear').onclick=()=>{if(playing||drawing)return;snapshot();ctx.clearRect(0,0,W,H);commit()};
 $('add').onclick=()=>{if(playing||drawing||frames.length>=400)return;frames.splice(index+1,0,blank());select(index+1);queueSave()};
 $('duplicate').onclick=()=>{if(playing||drawing||frames.length>=400)return;frames.splice(index+1,0,frames[index]);select(index+1);queueSave()};
