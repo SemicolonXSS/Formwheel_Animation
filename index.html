@@ -45,10 +45,18 @@ $('undo').onclick=()=>{
   im.onload=()=>{
     try{
       if(playing||drawing||index!==frame||undo!==history||editRevision!==revision||refreshToken!==token||history[history.length-1]!==old)return;
+      const backup=ctx.getImageData(0,0,W,H);
+      let restored;
+      try{
+        ctx.clearRect(0,0,W,H);ctx.drawImage(im,0,0);
+        restored=canvas.toDataURL('image/png');
+      }catch(err){ctx.putImageData(backup,0,0);throw err}
       refreshToken++;
-      ctx.clearRect(0,0,W,H);ctx.drawImage(im,0,0);
-      history.pop();commit();
-    }finally{undoPending=false}
+      frames[frame]=restored;dirty=false;history.pop();
+      try{queueSave()}catch{message('⚠ 자동 저장 예약 실패 · JSON으로 저장하세요')}
+      try{renderTimeline()}catch{message('⚠ 타임라인 갱신 실패 · 프레임 이동 후 확인하세요')}
+    }catch{message('⚠ 실행 취소 복원 실패')}
+    finally{undoPending=false}
   };
   try{im.src=old}catch{fail()}
 };
