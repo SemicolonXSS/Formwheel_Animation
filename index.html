@@ -45,12 +45,15 @@ $('undo').onclick=()=>{
   im.onload=()=>{
     try{
       if(playing||drawing||index!==frame||undo!==history||editRevision!==revision||refreshToken!==token||history[history.length-1]!==old)return;
-      const backup=ctx.getImageData(0,0,W,H);
-      let restored;
-      try{
-        ctx.clearRect(0,0,W,H);ctx.drawImage(im,0,0);
-        restored=canvas.toDataURL('image/png');
-      }catch(err){ctx.putImageData(backup,0,0);throw err}
+      const staged=document.createElement('canvas');
+      staged.width=W;staged.height=H;
+      const sc=staged.getContext('2d');
+      if(!sc)throw new Error('Canvas unavailable');
+      sc.drawImage(im,0,0);
+      const restored=staged.toDataURL('image/png');
+      if(!restored.startsWith('data:image/png;base64,'))throw new Error('Invalid canvas image');
+      const pixels=sc.getImageData(0,0,W,H);
+      ctx.putImageData(pixels,0,0);
       refreshToken++;
       frames[frame]=restored;dirty=false;history.pop();
       try{queueSave()}catch{message('⚠ 자동 저장 예약 실패 · JSON으로 저장하세요')}
