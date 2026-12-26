@@ -4,6 +4,9 @@
 <link rel="canonical" href="https://semicolonxss.github.io/Formwheel_Animation/">
 <meta property="og:description" content="나만의 애니메이션을 만들어보는 Formwheel Animation.">
 <meta name="twitter:card" content="summary_large_image">
+
+<meta property="og:url" content="https://semicolonxss.github.io/Formwheel_Animation/">
+<meta property="og:title" content="Animation | Formwheel">
 </head><body><header><strong style="display:flex;align-items:center"><img src="https://semicolonxss.github.io/Formwheel/assets/formwheel-favicon.svg" alt="" style="width:28px;height:28px;vertical-align:middle;margin-right:8px;flex:none">🎬 Formwheel <span style="color:#b9a6ff">Animation</span></strong><a href="https://semicolonxss.github.io/Formwheel/">← Hub</a></header><main class="shell"><div class="top"><strong>프레임 애니메이션 스튜디오</strong><span class="small">그리기 → 프레임 추가 → 재생</span></div>
 <div class="toolbar" aria-label="그리기 도구"><button data-tool="pen" class="active">✏️ 펜</button><button data-tool="eraser">🧽 지우개</button><button data-tool="line">╱ 직선</button><button data-tool="rect">▭ 사각형</button><button data-tool="ellipse">◯ 원</button><label>색 <input id="color" type="color" value="#27263a"></label><label>굵기 <input id="size" type="range" min="1" max="40" value="5"><span id="sizeOut">5</span></label><button id="undo">↶ 실행 취소</button><button id="clear">🗑 프레임 지우기</button></div>
 <div class="work"><section class="stage"><div class="canvasbox"><canvas id="onion" width="800" height="450" aria-hidden="true"></canvas><canvas id="draw" width="800" height="450" aria-label="애니메이션 그리기 영역"></canvas></div><div class="playbar" style="margin-top:13px"><button id="play">▶ 재생</button><button id="stop">■ 정지</button><label>FPS <input type="number" id="fps" value="8" min="1" max="24"></label><label><input type="checkbox" id="skin" checked> 이전 프레임 반투명</label><span id="counter">1 / 1</span></div></section>
